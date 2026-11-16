@@ -41,4 +41,24 @@ class TokenBucketLimiter:
         self.buckets[ip] = [t_now, now]
         return t_now
 
-   
+    def allow_request(self, ip: str, port: int = 0, raw_packet_bytes: int = 0, now: float = None) -> dict:
+        if now is None:
+            now = time.time() #truyền giả lập time
+        t_now = self._refill(ip, now)
+        if(t_now<1):
+            allowed=False;
+            status=429;
+        else:
+            allowed=True;
+            status=None;
+            t_now-=1;
+        return {
+            "source_ip": ip,
+            "source_port": port,
+            "raw_packet_bytes": raw_packet_bytes,
+            "allowed": allowed,
+            "status": status,
+            "remaining_tokens": round(self.buckets[ip][0], 2),
+        }
+
+    
