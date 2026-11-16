@@ -66,4 +66,63 @@ class TokenBucketLimiter:
             now = time.time()
         self.buckets[ip]=[self.penalty_tokens,now]
 
+class BehaviorTracker:
+    #Lưu lịch sử (timestamp:thời gian thực thi , endpoint: đường dẫn, status_code) của mỗi ip trong khoang 10s.
+
+    def __init__(self, window: float = WINDOW_SECONDS):
+        self.window = window
+        self.history = defaultdict(deque)
+
+    def record(self, ip: str, endpoint: str, status_code: int, now: float) -> None:
+        self.history[ip].append((now, endpoint, status_code)) # list của list
+        self._evict(ip, now)
+
+    def _evict(self, ip: str, now: float) -> None:
+        
+        q = self.history[ip]
+        while q and now - q[0][0] > self.window:
+            q.popleft()
+
+    def extract_group1_behavior_features(self, ip: str, now: float) -> dict:
+        self._evict(ip, now)
+        q = self.history[ip]
+        n = len(q)
+        if n == 0:
+            return {name: 0.0 for name in FEATURE_NAMES[:6]}
+
+        timestamps = [rec[0] for rec in q]
+        endpoints = [rec[1] for rec in q]
+        statuses = [rec[2] for rec in q]
+
+        #  Số request trong 10s
+        req_count_10s = n
+
+        #  Khoảng nghỉ trung bình giữa 2 request liên tiếp
+        gaps = [timestamps[i] - timestamps[i - 1] for i in range(1, n)]
+        mean_inter_arrival = sum(gaps) / len(gaps) if gaps else WINDOW_SECONDS
+
+        # Độ lệch chuẩn khoảng nghỉ  σ = sqrt( (1/m) * Σ (g_i - mean)^2 )
+        if not gaps:
+            std_inter_arrival=0.0
+        else:
+            variance =(1/len(gaps))*sum((g-mean_inter_arrival)**2 for g in gaps)
+            std_inter_arrival=math.sqrt(variance)
+        #Tỉ lệ lỗi 4xx trên tổng n request
+        error_4xx_rate = sum(1 for s in statuses if (s>=400 and s<500))/n
+
+
+        # Tỉ lệ lỗi 5xx 
+        error_5xx_rate = sum(1 for s in statuses if s >= 500) / n
+
+        # Tỉ lệ số endpoint khác nhau trên tổng số request
+        unique_endpoint_ratio = len(set(endpoints)) / n
+
+        return {
+            "req_count_10s": req_count_10s,
+            "mean_inter_arrival": round(mean_inter_arrival, 4),
+            "std_inter_arrival": round(std_inter_arrival, 4),
+            "error_4xx_rate": round(error_4xx_rate, 4),
+            "error_5xx_rate": round(error_5xx_rate, 4),
+            "unique_endpoint_ratio": round(unique_endpoint_ratio, 4),
+        }
     
