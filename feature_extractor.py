@@ -60,5 +60,9 @@ class TokenBucketLimiter:
             "status": status,
             "remaining_tokens": round(self.buckets[ip][0], 2),
         }
+    def apply_penalty(self, ip: str, now: float = None) -> None:
+        if now is None:
+            now = time.time()
+        self.buckets[ip]=[self.penalty_tokens,now]
 
     
