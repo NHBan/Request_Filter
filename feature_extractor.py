@@ -51,7 +51,8 @@ class TokenBucketLimiter:
         else:
             allowed=True;
             status=None;
-            t_now-=1;
+            #t_now-=1;
+            self.buckets[ip][0]-=1;
         return {
             "source_ip": ip,
             "source_port": port,
