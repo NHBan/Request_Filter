@@ -125,4 +125,39 @@ class BehaviorTracker:
             "error_5xx_rate": round(error_5xx_rate, 4),
             "unique_endpoint_ratio": round(unique_endpoint_ratio, 4),
         }
-    
+        
+#Kiểm soát nội dung payload
+def calculate_shannon_entropy(text: str) -> float:
+    """
+    Shannon Entropy  H(X) = - Σ p(c) * log2(p(c))
+    Phát hiện Payload bị mã hóa (Base64, Hex, URL-encoding lách luật).
+    """
+    if not text:
+        return 0.0
+    n = len(text)
+    entropy = 0.0
+    for count in Counter(text).values():
+        p_c = count / n
+        entropy -= p_c * math.log2(p_c)
+    return round(entropy, 4)
+
+
+def extract_group2_payload_features(url: str) -> dict:
+    # đưa ra 6 nội dung về nội dung
+    url_lower = url.lower()
+    url_length = len(url)
+    special_char_count = sum(url_lower.count(ch) for ch in SPECIAL_CHARS)
+    sql_keyword_count = sum(url_lower.count(kw) for kw in SQL_KEYWORDS)
+    xss_keyword_count = sum(url_lower.count(kw) for kw in XSS_KEYWORDS)
+    digit_count = sum(1 for c in url if c.isdigit())
+    digit_ratio = round(digit_count / url_length, 4) if url_length > 0 else 0.0
+    shannon_entropy = calculate_shannon_entropy(url)
+
+    return {
+        "url_length": url_length,
+        "special_char_count": special_char_count,
+        "sql_keyword_count": sql_keyword_count,
+        "xss_keyword_count": xss_keyword_count,
+        "digit_ratio": digit_ratio,
+        "shannon_entropy": shannon_entropy,
+    }
