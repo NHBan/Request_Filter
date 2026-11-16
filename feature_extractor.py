@@ -161,3 +161,8 @@ def extract_group2_payload_features(url: str) -> dict:
         "digit_ratio": digit_ratio,
         "shannon_entropy": shannon_entropy,
     }
+def extract_12_features(tracker: BehaviorTracker, ip: str, url: str, now: float) -> list:
+    feats = {}
+    feats.update(tracker.extract_group1_behavior_features(ip, now))
+    feats.update(extract_group2_payload_features(url))
+    return [feats[name] for name in FEATURE_NAMES]
