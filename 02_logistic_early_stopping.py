@@ -36,6 +36,12 @@ def load_and_prepare_data(csv_path: str):
 def sigmoid(z: np.ndarray) -> np.ndarray: #sigmoid function
     z_clipped = np.clip(z, -500, 500)
     return 1.0 / (1.0 + np.exp(-z_clipped))
-
+def compute_loss(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    eps = 1e-15
+    y_pred_clipped = np.clip(y_pred, eps, 1.0 - eps)
+    loss = -np.mean(
+        y_true * np.log(y_pred_clipped) + (1.0 - y_true) * np.log(1.0 - y_pred_clipped)
+    )
+    return float(loss)
 
 
