@@ -4,7 +4,7 @@ matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, export_text
 
 from feature_extractor import FEATURE_NAMES
 
@@ -46,3 +46,6 @@ def evaluate_cart_depths(X_train, y_train, X_val, y_val, max_depths=range(1, 16)
         val_accs.append(val_acc)
         models.append(clf)
     return list(max_depths), train_accs, val_accs, models
+def extract_whitebox_rules(best_tree: DecisionTreeClassifier, feature_names: list) -> str:
+    return export_text(best_tree, feature_names=feature_names, class_names=["NORMAL", "MALICIOUS"])
+
