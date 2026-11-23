@@ -30,7 +30,7 @@ def load_raw_splits(csv_path: str):
 def compute_gini(y: np.ndarray) -> float:
     if(len(y)==0): return 0.0
     p1 =np.mean(y==1)
-    p0=1.0-1;
+    p0=1.0-p1;
     return float(1.0-(p0**2+p1**2))
 def evaluate_cart_depths(X_train, y_train, X_val, y_val, max_depths=range(1, 16)):
     #Huấn luyện cây quyết định với độ sâu max_depths
