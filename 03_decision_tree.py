@@ -4,6 +4,7 @@ matplotlib.use("Agg")
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
 
 from feature_extractor import FEATURE_NAMES
 
@@ -31,4 +32,17 @@ def compute_gini(y: np.ndarray) -> float:
     p1 =np.mean(y==1)
     p0=1.0-1;
     return float(1.0-(p0**2+p1**2))
-
+def evaluate_cart_depths(X_train, y_train, X_val, y_val, max_depths=range(1, 16)):
+    #Huấn luyện cây quyết định với độ sâu max_depths
+    train_accs = []
+    val_accs = []
+    models = []
+    for d in max_depths:
+        clf = DecisionTreeClassifier(criterion="gini", max_depth=d, random_state=42)
+        clf.fit(X_train, y_train)
+        train_acc = clf.score(X_train, y_train) * 100
+        val_acc = clf.score(X_val, y_val) * 100
+        train_accs.append(train_acc)
+        val_accs.append(val_acc)
+        models.append(clf)
+    return list(max_depths), train_accs, val_accs, models
