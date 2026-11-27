@@ -2,6 +2,7 @@ import importlib.util
 import os
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import roc_auc_score
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATASET_PATH = os.path.join(BASE_DIR, "dataset_requests.csv")
@@ -55,4 +56,34 @@ def train_and_select_rf(
 
     return best_rf_model, best_n_trees, val_accs_dict
 
+def compute_metrics_from_cm(y_true: np.ndarray, y_pred: np.ndarray, y_prob: np.ndarray) -> dict:
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    #positive and negative
+    tp = int(np.sum((y_true == 1) & (y_pred == 1)))
+    fp = int(np.sum((y_true == 0) & (y_pred == 1)))
+    fn = int(np.sum((y_true == 1) & (y_pred == 0)))
+    tn = int(np.sum((y_true == 0) & (y_pred == 0)))
 
+    total = tp + tn + fp + fn
+    # độ chính xác dự đoán đúng trên tổng số dự đoán
+    accuracy = float((tp + tn) / total) if total > 0 else 0.0
+    # độ chính xác dự đoán đúng tấn công (1) trên tổng số dự đoán tấn công
+    precision = float(tp / (tp + fp)) if (tp + fp) > 0 else 0.0
+    # độ phủ dự đoán đúng tấn công trên toàn bộ các tấn công
+    recall = float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
+    # trung hòa precision và recall
+    f1 = float(2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+    roc_auc = float(roc_auc_score(y_true, y_prob)) if len(np.unique(y_true)) > 1 else 0.0
+
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "accuracy": accuracy,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "roc_auc": roc_auc,
+    }
