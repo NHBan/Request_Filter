@@ -70,6 +70,9 @@ def inspect_and_route(ip: str, port: int, full_url: str, path: str, query_params
 
         #trích xuất 12 đặc trưng
         features = extract_12_features(tracker, ip, full_url, now)
+        # Xử lý Cold-start: IP mới chưa có lịch sử (req_count_10s == 0) -> gán hành vi trung tính, giữ nguyên 6 đặc trưng Payload
+        if features[0] == 0:
+            features[:6] = [1, 10.0, 1.0, 0.0, 0.0, 1.0]
         mal_prob = float(rf_model.predict_proba([features])[0][1])
 
         # điểm nghi ngờ lớn hơn 0.5 => phạt
