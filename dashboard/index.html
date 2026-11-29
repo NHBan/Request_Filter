@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WAF 2 Tầng - Random Forest Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Bảng Giám Sát WAF 2 Tầng</h1>
+        <p class="subtitle">Tầng 1: Token Bucket &nbsp;|&nbsp; Tầng 2: Random Forest (10 cây CART, 12 đặc trưng)</p>
+      </div>
+      <div class="header-actions">
+        <span id="server-status" class="badge badge-muted">Đang kết nối...</span>
+        <button id="btn-reset" class="btn btn-secondary">Reset dữ liệu</button>
+      </div>
+    </header>
+
+    <!-- 4 thẻ thống kê tổng quan -->
+    <section class="stats-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Tổng Request</span>
+        <strong id="stat-total" class="stat-value">0</strong>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Hợp lệ (Backend)</span>
+        <strong id="stat-allowed" class="stat-value text-green">0</strong>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Chặn Tầng 1 (429)</span>
+        <strong id="stat-tier1" class="stat-value text-amber">0</strong>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Chặn Tầng 2 (403)</span>
+        <strong id="stat-tier2" class="stat-value text-red">0</strong>
+      </div>
+    </section>
+
+    <!-- Hai cột chính: Thanh Token IP & Ô Test trực tiếp -->
+    <section class="two-cols">
+      <div class="card">
+        <h2>Trạng thái Token từng IP</h2>
+        <div id="buckets-list" class="buckets-list">
+          <p class="empty-note">Chưa có IP nào gửi yêu cầu.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kiểm tra Request trực tiếp</h2>
+        <form id="test-form" class="test-form">
+          <label>
+            IP giả lập
+            <input type="text" id="test-ip" value="192.168.1.50" required />
+          </label>
+          <label>
+            Đường dẫn / Payload
+            <input type="text" id="test-url" value="/home" required />
+          </label>
+          <div class="quick-samples">
+            <button type="button" class="chip" data-url="/home">Normal (/home)</button>
+            <button type="button" class="chip" data-url="/products?category=laptop">Normal (/products)</button>
+            <button type="button" class="chip" data-url="/login?user=admin' OR 1=1 --">SQLi</button>
+            <button type="button" class="chip" data-url="/search?q=<script>alert(1)</script>">XSS</button>
+          </div>
+          <button type="submit" class="btn btn-primary">Gửi kiểm tra</button>
+        </form>
+        <pre id="test-result" class="test-result">Kết quả phản hồi sẽ hiện tại đây...</pre>
+      </div>
+    </section>
+
+    <!-- Bảng nhật ký Request thời gian thực -->
+    <section class="card">
+      <h2>Nhật ký Request gần đây</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>IP</th>
+              <th>URL</th>
+              <th>Trạng thái</th>
+              <th>Tầng xử lý</th>
+              <th>Xác suất độc hại</th>
+              <th>Token còn lại</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+            <tr><td colspan="7" class="empty-note">Chưa có dữ liệu.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
