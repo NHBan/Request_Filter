@@ -118,12 +118,12 @@ class WAFRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def do_GET(self) -> None:
+    def _handle_request(self, body_str: str = "", raw_body_bytes: int = 0) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
 
         # Endpoint nội bộ phục vụ Dashboard đọc thống kê (không qua bộ lọc WAF)
-        if path == "/waf/stats":
+        if self.command == "GET" and path == "/waf/stats":
             with state_lock:
                 snapshot = {
                     "counters": dict(counters),
@@ -137,7 +137,7 @@ class WAFRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, snapshot)
             return
 
-        if path == "/waf/reset":
+        if self.command == "GET" and path == "/waf/reset":
             with state_lock:
                 limiter.buckets.clear()
                 tracker.history.clear()
@@ -150,21 +150,55 @@ class WAFRequestHandler(BaseHTTPRequestHandler):
         # Hỗ trợ header X-Simulated-IP để traffic_simulator giả lập nhiều IP từ localhost
         client_ip = self.headers.get("X-Simulated-IP") or self.client_address[0]
         client_port = self.client_address[1]
-        raw_bytes = len(self.path.encode("utf-8")) + len(str(self.headers).encode("utf-8"))
+        raw_bytes = (
+            len(self.path.encode("utf-8"))
+            + len(str(self.headers).encode("utf-8"))
+            + raw_body_bytes
+        )
         query_params = parse_qs(parsed.query)
+        if body_str:
+            if self.headers.get("Content-Type", "").startswith("application/json"):
+                try:
+                    data = json.loads(body_str)
+                    if isinstance(data, dict):
+                        for k, v in data.items():
+                            query_params[k] = [str(v)]
+                except json.JSONDecodeError:
+                    pass
+            else:
+                for k, v in parse_qs(body_str).items():
+                    query_params.setdefault(k, []).extend(v)
+
+        if body_str:
+            sep = "&" if "?" in self.path else "?"
+            full_url_for_waf = f"{self.path}{sep}{body_str}"
+        else:
+            full_url_for_waf = self.path
 
         status_code, body = inspect_and_route(
             ip=client_ip,
             port=client_port,
-            full_url=self.path,
+            full_url=full_url_for_waf,
             path=path,
             query_params=query_params,
             raw_bytes=raw_bytes,
         )
         self._send_json(status_code, body)
 
+    def do_GET(self) -> None:
+        self._handle_request()
+
+    def do_POST(self) -> None:
+        try:
+            content_length = max(0, int(self.headers.get("Content-Length", 0)))
+        except ValueError:
+            content_length = 0
+        raw_body = self.rfile.read(content_length) if content_length > 0 else b""
+        body_str = raw_body.decode("utf-8", errors="replace")
+        self._handle_request(body_str=body_str, raw_body_bytes=len(raw_body))
+
     def log_message(self, format: str, *args) -> None:
-        # Tắt log mặc định của BaseHTTPRequestHandler để console gọn hơn
+        #tắt nhật ký
         return
 
 
