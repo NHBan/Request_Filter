@@ -10,11 +10,29 @@ import urllib.request
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 
 
-# Gửi 1 yêu cầu tới máy chủ và lấy về mã trạng thái cùng kết quả
-def send_request(base_url: str, path_and_query: str, sim_ip: str) -> tuple[int, dict]:
+# Gửi 1 yêu cầu (GET mặc định, hoặc POST nếu có post_data) tới máy chủ
+def send_request(
+    base_url: str,
+    path_and_query: str,
+    sim_ip: str,
+    post_data: dict | str | None = None,
+    as_json: bool = False,
+) -> tuple[int, dict]:
     url = f"{base_url}{path_and_query}"
+    headers = {"X-Simulated-IP": sim_ip}
+    raw_data = None
+
+    if post_data is not None:
+        if as_json:
+            raw_data = json.dumps(post_data).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+        else:
+            body_str = urllib.parse.urlencode(post_data) if isinstance(post_data, dict) else str(post_data)
+            raw_data = body_str.encode("utf-8")
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+
     # Gắn thêm địa chỉ IP giả để máy chủ phân biệt từng người dùng
-    req = urllib.request.Request(url, headers={"X-Simulated-IP": sim_ip})
+    req = urllib.request.Request(url, data=raw_data, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
             body = json.loads(resp.read().decode("utf-8"))
@@ -86,13 +104,35 @@ def run_hacker_payloads(base_url: str, ip: str = "10.0.0.99") -> None:
         time.sleep(0.3)
 
 
+# Kịch bản 4: Gửi dữ liệu qua POST (Form & JSON) gồm cả người dùng thật và mã độc giấu trong body
+def run_post_demo(base_url: str, ip_normal: str = "192.168.1.20", ip_attacker: str = "10.0.0.105") -> None:
+    print(f"\n===  KIEM TRA POST REQUEST (Form & JSON) ===")
+    status, body = send_request(
+        base_url,
+        "/login",
+        ip_normal,
+        post_data={"user": "student", "pass": "123456"},
+    )
+    print(f"  [01] POST /login (User that - Form) -> {status} | {body}")
+    time.sleep(0.3)
+
+    post_attacks = [
+        ("/login", {"user": "admin' OR 1=1 --", "pass": "123"}, False, "SQLi trong Form body"),
+        ("/search", {"q": "<script>alert(document.cookie)</script>"}, True, "XSS trong JSON body"),
+    ]
+    for i, (target, payload, use_json, desc) in enumerate(post_attacks, 2):
+        status, body = send_request(base_url, target, ip_attacker, post_data=payload, as_json=use_json)
+        print(f"  [{i:02d}] POST {target:<10} ({desc}) -> {status} | {body}")
+        time.sleep(0.3)
+
+
 # Đọc lựa chọn từ dòng lệnh và chạy các kịch bản tương ứng
 def main() -> None:
     parser = argparse.ArgumentParser(description="Tool gia lap luu luong Request cho WAF 2 tang")
     parser.add_argument("--url", default=DEFAULT_BASE_URL, help="Dia chi Target Web Server")
     parser.add_argument(
         "--mode",
-        choices=["normal", "spam", "bruteforce", "hacker", "all"],
+        choices=["normal", "spam", "bruteforce", "hacker", "post", "all"],
         default="all",
         help="Chon kich ban ban request",
     )
@@ -112,6 +152,8 @@ def main() -> None:
         run_bruteforce_bot(args.url)
     if args.mode in ("hacker", "all"):
         run_hacker_payloads(args.url)
+    if args.mode in ("post", "all"):
+        run_post_demo(args.url)
 
 
 if __name__ == "__main__":
